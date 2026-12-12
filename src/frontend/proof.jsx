@@ -18,11 +18,13 @@ export function Proof({evidence}){
   const id=++seq.current;
   setState({busy:true});
   try{
-   const contract=await invoke('getRemediationContract');
+   const rawContract=await invoke('getRemediationContract');
+   const contract=Array.isArray(rawContract?.actions)&&rawContract.actions.length?rawContract:null;
    if(id!==seq.current)return;
    setRows((contract?.actions??[]).map(a=>({...a,pageText:(a.pages??[]).join(', ')})));
    setEditing(!contract);setDirty(false);
-   const result=contract?await invoke('assessRemediation'):null;
+   const rawResult=contract?await invoke('assessRemediation'):null;
+   const result=Array.isArray(rawResult?.actions)?rawResult:null;
    if(id===seq.current)setState({result});
   }catch{if(id===seq.current)setState({error:'Could not load or assess the contract. Check access and retry.'});}
  }
@@ -34,7 +36,8 @@ export function Proof({evidence}){
    await invoke('saveRemediationContract',{actions:rows.map(a=>({key:a.key,fixAt:a.fixAt,requires:a.requires,pages:a.pageText.split(',').map(p=>p.trim()).filter(Boolean)}))});
    if(id!==seq.current)return;
    setDirty(false);setEditing(false);
-   const result=await invoke('assessRemediation');
+   const rawResult=await invoke('assessRemediation');
+   const result=Array.isArray(rawResult?.actions)?rawResult:null;
    if(id===seq.current)setState({result});
   }catch{if(id===seq.current)setState({error:'Save or assessment failed. Check linked issues, timestamps, page IDs and permissions.'});}
  }

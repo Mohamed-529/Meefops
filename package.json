@@ -11,9 +11,10 @@
   },
   "dependencies": {
     "@forge/api": "latest",
-    "@forge/resolver": "latest",
-    "@forge/react": "latest",
     "@forge/bridge": "latest",
+    "@forge/kvs": "^2.1.4",
+    "@forge/react": "latest",
+    "@forge/resolver": "latest",
     "react": "^18.2.0"
   }
 }

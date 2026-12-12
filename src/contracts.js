@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto';
 import {issueKey} from './policy.js';
 const kinds=new Set(['test','deployment','monitoring','review']);
 export function contractService({store,readIssue,now=Date.now}) {
@@ -7,7 +8,8 @@ export function contractService({store,readIssue,now=Date.now}) {
   const incident=issueKey(context.extension?.issue?.key);
   const issue=await readIssue(incident);
   if(issue.id!==incident)throw new Error('Issue access required');
-  return {account,incident,issue,key:'contract:v1:'+encodeURIComponent(account)+':'+incident};
+  const ownerHash=createHash('sha256').update(account).digest('hex');
+  return {account,incident,issue,key:'contract:v1:'+ownerHash+':'+incident};
  }
  return {
   async get(context){

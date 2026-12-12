@@ -58,11 +58,11 @@ function App(){
    </Stack>
    <Inline space="space.100">
     <Button appearance={view==='proof'?'primary':'subtle'} onClick={()=>setView('proof')}>Proof of Fix</Button>
-    <Button appearance={view==='proof'?<Proof key={d.evidence.id} evidence={d.evidence}/>:view==='review'?'primary':'subtle'} onClick={()=>setView('review')}>Review</Button>
+    <Button appearance={view==='review'?'primary':'subtle'} onClick={()=>setView('review')}>Review</Button>
     <Button appearance={view==='evidence'?'primary':'subtle'} onClick={()=>setView('evidence')}>Evidence</Button>
     <Button appearance={view==='context'?'primary':'subtle'} onClick={()=>setView('context')}>Recent work</Button>
    </Inline>
-   {view==='review'?<Stack space="space.200">
+   {view==='proof'?<Proof key={d.evidence.id} evidence={d.evidence}/>:view==='review'?<Stack space="space.200">
     <Box xcss={surface}><Stack space="space.100">
      <Heading as="h3">Recommended next step</Heading>
      <Lozenge appearance={d.analysis.policy.decision==='BLOCK'?'removed':'inprogress'}>{d.analysis.policy.decision==='BLOCK'?'Blocked':'Review required'}</Lozenge>
