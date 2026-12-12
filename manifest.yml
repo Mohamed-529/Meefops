@@ -1,4 +1,10 @@
 modules:
+  webtrigger:
+    - key: receive-proof
+      function: receive-proof-fn
+      urlFormat: v2
+      response:
+        type: dynamic
   jira:issuePanel:
     - key: meefops-incident
       resource: main
@@ -62,6 +68,8 @@ modules:
           required: true
           description: Exact Jira incident key supplied by the user.
   function:
+    - key: receive-proof-fn
+      handler: forge-proof.receiveProof
     - key: audit-remediation-fn
       handler: rovo.auditRemediation
     - key: analyze-incident-fn
