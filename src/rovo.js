@@ -5,6 +5,7 @@ import {investigate} from './intelligence.js';
 import {contractService} from './contracts.js';
 import {assessContract} from './proof-evidence.js';
 import {kvs} from '@forge/kvs';
+import {auditReport} from './audit-report.js';
 
 const readIssue=key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=summary,status,priority,updated,created,assignee,resolution,issuelinks`));
 export async function analyzeIncident(payload,context){
@@ -36,15 +37,5 @@ export async function auditRemediation(payload,context){
    return {id:page.id,title:typeof page.title==='string'?page.title.slice(0,300):'',updated:page.version?.createdAt};
   }
  });
- return {
-  incident,
-  status:result.state,
-  actions:result.actions.map(a=>({
-   key:a.key,status:a.state,closureMismatch:a.closureMismatch,
-   checks:a.checks.map(c=>({kind:c.kind,status:c.state,sourceIds:c.sources}))
-  })),
-  sources:result.sources.map(s=>({actionKey:s.actionKey,kind:s.kind,sourceId:s.sourceId,classification:s.classification,observedAt:s.observedAt||null})),
-  limitations:['Jira status and Confluence documentation are contextual records, not independent CI/CD proof.','No production changes or Jira writes are authorized.'],
-  writeAuthorized:false
- };
+ return auditReport(incident,result);
 }
