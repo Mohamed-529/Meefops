@@ -61,7 +61,7 @@ function App(){
    </Stack>:view==='evidence'?<Stack space="space.200">
     <Heading as="h3">Source records</Heading>
     <Text>Retrieved from Jira using your current permissions. Issue metadata does not establish root cause.</Text>
-    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box>
+    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box><Heading as="h3">Linked work</Heading><Text>Recorded Jira relationships, not confirmed causes.</Text>{!d.evidence.linksAvailable?<Text>Link information unavailable.</Text>:d.evidence.links.length?d.evidence.links.map((link,i)=><Box key={i} xcss={surface}><Stack space="space.050"><Text weight="medium">{link.key}</Text><Text>{link.relation || link.direction}</Text><Text>{link.status || 'Status not recorded'}</Text></Stack></Box>):<Text>No linked work recorded.</Text>}{d.evidence.linksTruncated?<Text>Only the first 50 link records were inspected.</Text>:null}
    </Stack>:<Stack space="space.200">
     <Heading as="h3">Recently viewed work</Heading>
     <Text>Jira and Confluence items you recently viewed. These are not verified incident dependencies.</Text>
