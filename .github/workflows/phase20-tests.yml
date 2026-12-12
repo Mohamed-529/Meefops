@@ -13,5 +13,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm ci
+      - run: node --test test/attestation.test.js
+      - run: if [ -f package-lock.json ]; then npm ci; else npm install --ignore-scripts; fi
       - run: npm test
