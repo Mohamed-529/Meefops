@@ -1,8 +1,8 @@
-import api, {route} from '@forge/api';
-import {storage} from '@forge/api';
+import api, {route, storage} from '@forge/api';
 import {contractService} from './contracts.js';
-import Resolver from '@forge/resolver';
+import ResolverModule from '@forge/resolver';
 import {collectIssue} from './evidence.js';
+const Resolver = ResolverModule?.default ?? ResolverModule;
 const resolver=new Resolver();
 resolver.define('incidentEvidence',async ({context})=>{
  const key=context.extension?.issue?.key;
