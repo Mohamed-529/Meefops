@@ -1,4 +1,4 @@
-# Privacy notice — owner approval required before public publication
+# Privacy notice — owner approved (2026-12-12)
 
 Meefops processes Jira issue identifiers, metadata and links, selected Confluence page metadata, Teamwork Graph context, Atlassian account identifiers, owner-scoped remediation contracts, signing credentials and submitted CI/CD attestation metadata. The purpose is corrective-action evidence assessment.
 
@@ -14,7 +14,7 @@ Contracts and attestations are stored in Forge installation-local storage (`@for
 Access follows current-user Jira/Confluence permissions and owner-scoped contracts. Signed submissions are authenticated by scoped credentials. A signature authenticates the signer, not the underlying execution independently.
 
 ## Contact and personal data declaration
-- **Support & privacy contact:** `https://github.com/Mohamed-529/Meefops/issues` (owner must confirm or replace with a dedicated private contact email before Marketplace publication).
-- **Personal data declaration:** **Yes** — Atlassian account identifiers (`accountId`) are stored with owner-scoped remediation contracts in Forge installation-local storage. Atlassian platform processing is subject to Atlassian's own terms and privacy notices.
+- **Support & privacy contact:** `https://github.com/Mohamed-529/Meefops/issues` (owner-approved public support and privacy contact channel).
+- **Personal data declaration:** **Yes** — Atlassian account identifiers (`accountId`) are stored with owner-scoped remediation contracts in Forge installation-local storage. Declared as `Yes` in Atlassian Developer Console. Atlassian platform processing is subject to Atlassian's own terms and privacy notices.
 
-Status: updated to reflect implemented retention and deletion controls; final legal approval by owner required before public Marketplace publication.
+Status: owner-approved (2026-12-12) for 30-day automatic attestation retention, confirmed per-contract and account-wide deletion, and GitHub Issues public support channel.
