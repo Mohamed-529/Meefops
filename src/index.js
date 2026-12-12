@@ -21,4 +21,18 @@ resolver.define('incidentTimeline',async ({context})=>{
 const contracts=contractService({store:storage,readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=issuelinks`))});
 resolver.define('getRemediationContract',({context})=>contracts.get(context));
 resolver.define('saveRemediationContract',({context,payload})=>contracts.save(context,payload));
+resolver.define('assessRemediation',async ({context})=>{
+ const contract=await contracts.get(context);
+ if(!contract)return null;
+ const {assessContract}=await import('./proof-evidence.js');
+ return assessContract(contract,{
+  readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=status,updated,issuelinks`)),
+  readPage:async id=>{
+   const response=await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`);
+   if(!response.ok)throw new Error('Page unavailable');
+   const page=await response.json();
+   return {id:page.id,title:typeof page.title==='string'?page.title.slice(0,300):'',updated:page.version?.createdAt};
+  }
+ });
+});
 export const handler=resolver.getDefinitions();
