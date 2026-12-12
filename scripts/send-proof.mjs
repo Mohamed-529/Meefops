@@ -1,0 +1,14 @@
+import {createHash,createHmac,randomUUID} from 'node:crypto';
+import {readFile} from 'node:fs/promises';
+const e=process.env;
+if(e.GITHUB_ACTIONS!=='true'||e.GITHUB_REF!=='refs/heads/main')throw Error('Protected main workflow required');
+if(!/^[a-f0-9]{64}$/.test(e.PROOF_CONTRACT??'')||! /^[A-Z][A-Z0-9_]{0,30}-[1-9][0-9]{0,15}$/.test(e.PROOF_ISSUE??'')||! /^[a-f0-9]{40}$/.test(e.GITHUB_SHA??'')||! /^\d+$/.test(e.TEST_EXIT??'')||! /^\d+$/.test(e.GITHUB_RUN_ID??'')||! /^\d+$/.test(e.GITHUB_RUN_ATTEMPT??'')||!e.PROOF_SECRET||e.PROOF_SECRET.length<32)throw Error('Missing or invalid proof configuration');
+const url=new URL(e.PROOF_URL);
+if(url.protocol!=='https:'||url.username||url.password||url.port||!url.hostname.endsWith('.atlassian-dev.net'))throw Error('Expected HTTPS Forge webtrigger endpoint');
+const log=await readFile('regression.log');
+const time=new Date().toISOString();
+const raw=JSON.stringify({version:1,id:randomUUID(),provider:'github',repository:e.GITHUB_REPOSITORY,issueKey:e.PROOF_ISSUE,contractId:e.PROOF_CONTRACT,commit:e.GITHUB_SHA,runId:e.GITHUB_RUN_ID+'-'+e.GITHUB_RUN_ATTEMPT,kind:'test',outcome:e.TEST_EXIT==='0'?'pass':'fail',executedAt:time,issuedAt:time,nonce:randomUUID(),environment:'ci',digest:createHash('sha256').update(log).digest('hex')});
+const signature='sha256='+createHmac('sha256',e.PROOF_SECRET).update(raw).digest('hex');
+const response=await fetch(url,{method:'POST',redirect:'error',headers:{'content-type':'application/json','x-meefops-signature':signature},body:raw,signal:AbortSignal.timeout(15000)});
+if(response.status!==200)throw Error('Proof submission rejected: HTTP '+response.status);
+console.log('Signed test outcome accepted for GitHub run '+e.GITHUB_RUN_ID);
