@@ -1,7 +1,7 @@
 import {createHash} from 'node:crypto';
 import {issueKey} from './policy.js';
 const kinds=new Set(['test','deployment','monitoring','review']);
-export function contractService({store,readIssue,now=Date.now}) {
+export function contractService({store,readIssue,eraseEvidence,now=Date.now}) {
  async function authorize(context){
   const account=context.accountId;
   if(typeof account!=='string'||!account||account.length>256)throw new Error('Authentication required');
@@ -15,6 +15,16 @@ export function contractService({store,readIssue,now=Date.now}) {
   async get(context){
    const a=await authorize(context);
    return (await store.get(a.key))??null;
+  },
+  async remove(context){
+   const a=await authorize(context);
+   const existing=await store.get(a.key);
+   if(!existing)return {deleted:false};
+   if(existing.owner!==a.account||existing.incident!==a.incident)throw Error('Ownership mismatch');
+   if(typeof eraseEvidence!=='function')throw Error('Deletion unavailable');
+   await eraseEvidence(existing);
+   await store.delete(a.key);
+   return {deleted:true};
   },
   async save(context,input){
    const a=await authorize(context);
@@ -34,6 +44,11 @@ export function contractService({store,readIssue,now=Date.now}) {
    }
    for(const action of actions){const issue=await readIssue(action.key);if(issue.id!==action.key)throw new Error('Action access required');}
    const contract={incident:a.incident,owner:a.account,actions,updatedAt:new Date(now()).toISOString(),version:1};
+   const previous=await store.get(a.key);
+   if(previous&&eraseEvidence){
+    if(previous.owner!==a.account||previous.incident!==a.incident)throw Error('Ownership mismatch');
+    await eraseEvidence(previous);
+   }
    await store.set(a.key,contract);
    return contract;
   }
