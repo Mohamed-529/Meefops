@@ -1,0 +1,14 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {assessContract} from '../src/proof-evidence.js';
+const now=Date.parse('2026-12-12T12:00:00Z');
+const contract={incident:'OPS-1',actions:[{key:'OPS-2',fixAt:'2026-12-12T10:00:00Z',requires:['test']}]};
+const readIssue=async key=>({id:key,links:key==='OPS-1'?[{key:'OPS-2'}]:[],statusCategory:'done'});
+const proof={actionKey:'OPS-2',kind:'test',outcome:'pass',sourceId:'github:org/repo:1',observedAt:'2026-12-12T11:00:00Z'};
+const assess=records=>assessContract(contract,{readIssue,readAuthenticatedProof:async()=>records},now);
+test('authenticated passing evidence permits human review only',async()=>{const r=await assess([proof]);assert.equal(r.state,'READY_FOR_REVIEW');assert.equal(r.writeAuthorized,false);assert.ok(r.sources.some(s=>s.classification==='AUTHENTICATED_ATTESTATION'));});
+test('failed evidence overrides passing evidence',async()=>assert.equal((await assess([proof,{...proof,outcome:'fail'}])).state,'CONTRADICTED'));
+test('old proof cannot satisfy contract',async()=>assert.equal((await assess([{...proof,observedAt:'2026-12-12T09:00:00Z'}])).state,'UNVERIFIED'));
+test('other action proof cannot satisfy contract',async()=>assert.equal((await assess([{...proof,actionKey:'OPS-3'}])).state,'UNVERIFIED'));
+test('missing proof remains unverified despite done status',async()=>assert.equal((await assess([])).state,'UNVERIFIED'));
+test('storage failure cannot produce a positive verdict',async()=>assert.rejects(()=>assessContract(contract,{readIssue,readAuthenticatedProof:async()=>{throw Error('storage unavailable');}},now)));
