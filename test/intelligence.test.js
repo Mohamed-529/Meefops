@@ -7,3 +7,8 @@ test('missing evidence rejected',()=>assert.throws(()=>investigate(null)));
 test('Jira access failure stops collection',async()=>assert.rejects(()=>collectIssue('OPS-1',async()=>({ok:false,status:403}))));
 test('mismatched issue rejected',async()=>assert.rejects(()=>collectIssue('OPS-1',async()=>({ok:true,json:async()=>({id:'2',key:'OPS-2'})}))));
 test('issue evidence collected',async()=>{const r=await collectIssue('OPS-1',async()=>({ok:true,json:async()=>({id:'1',key:'OPS-1',fields:{status:{name:'Open'}}})}));assert.equal(r.status,'Open');});
+
+test('missing priority requests review rather than inventing a value',()=>{const r=investigate({id:'OPS-1',source:'jira',status:'Open'});assert.equal(r.recommendation.action,'suggest-priority');assert.equal(r.facts.some(f=>f.field==='priority'),false);});
+test('empty metadata blocks recommendation',()=>{const r=investigate({id:'OPS-1',source:'jira',status:' '});assert.equal(r.policy.decision,'BLOCK');assert.equal(r.facts.length,0);});
+test('invalid evidence identity rejected',()=>assert.throws(()=>investigate({id:'../OPS-1',source:'jira'})));
+test('recorded update is attributable to Jira issue',()=>{const r=investigate({id:'OPS-1',source:'jira',updated:'2026-12-12'});assert.deepEqual(r.facts,[{evidenceId:'OPS-1',field:'updated',value:'2026-12-12'}]);});
