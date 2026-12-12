@@ -12,6 +12,8 @@ function Field({label,value}) {
 function App(){
  const [state,setState]=useState({loading:true});
  const [graph,setGraph]=useState({});
+ const [timeline,setTimeline]=useState({});
+ const timelineRequest=useRef(0);
  const [view,setView]=useState('review');
  const request=useRef(0);
  const graphRequest=useRef(0);
@@ -19,6 +21,8 @@ function App(){
   const id=++request.current;
   ++graphRequest.current;
   setGraph({});
+  ++timelineRequest.current;
+  setTimeline({});
   setState({loading:true});
   try {const data=await invoke('incidentEvidence');if(id===request.current)setState({data});}
   catch {if(id===request.current)setState({error:true});}
@@ -29,7 +33,12 @@ function App(){
   try {const data=await invoke('recentGraphContext');if(id===graphRequest.current)setGraph({data});}
   catch {if(id===graphRequest.current)setGraph({error:true});}
  }
- useEffect(()=>{load();return()=>{++request.current;++graphRequest.current;};},[]);
+ async function loadTimeline(){
+  const id=++timelineRequest.current;
+  setTimeline({loading:true});
+  try{const data=await invoke('incidentTimeline');if(id===timelineRequest.current)setTimeline({data});}catch{if(id===timelineRequest.current)setTimeline({error:true});}
+ }
+ useEffect(()=>{load();return()=>{++request.current;++graphRequest.current;++timelineRequest.current;};},[]);
  const d=state.data;
  return <Stack space="space.300">
   <Inline alignBlock="center" spread="space-between" space="space.100">
@@ -61,7 +70,7 @@ function App(){
    </Stack>:view==='evidence'?<Stack space="space.200">
     <Heading as="h3">Source records</Heading>
     <Text>Retrieved from Jira using your current permissions. Issue metadata does not establish root cause.</Text>
-    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box><Heading as="h3">Linked work</Heading><Text>Recorded Jira relationships, not confirmed causes.</Text>{!d.evidence.linksAvailable?<Text>Link information unavailable.</Text>:d.evidence.links.length?d.evidence.links.map((link,i)=><Box key={i} xcss={surface}><Stack space="space.050"><Text weight="medium">{link.key}</Text><Text>{link.relation || link.direction}</Text><Text>{link.status || 'Status not recorded'}</Text></Stack></Box>):<Text>No linked work recorded.</Text>}{d.evidence.linksTruncated?<Text>Only the first 50 link records were inspected.</Text>:null}
+    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box><Heading as="h3">Issue change history</Heading><Text>Recorded Jira field changes, not service telemetry.</Text><Button onClick={loadTimeline} isDisabled={timeline.loading}>{timeline.data?'Refresh history':'Load history'}</Button>{timeline.loading?<Spinner/>:timeline.error?<SectionMessage appearance="warning" title="History unavailable"><Text>Check permissions or retry.</Text></SectionMessage>:timeline.data?<Stack space="space.100">{timeline.data.events.length?timeline.data.events.map(event=><Box key={event.id} xcss={surface}><Stack space="space.050"><Text>{event.at}</Text><Text weight="medium">{event.field}</Text><Text>{event.from || 'Not recorded'} → {event.to || 'Not recorded'}</Text></Stack></Box>):<Text>No supported changes in this page.</Text>}{timeline.data.partial?<Text>Partial history: only the first page and supported fields are shown.</Text>:null}</Stack>:null}<Heading as="h3">Linked work</Heading><Text>Recorded Jira relationships, not confirmed causes.</Text>{!d.evidence.linksAvailable?<Text>Link information unavailable.</Text>:d.evidence.links.length?d.evidence.links.map((link,i)=><Box key={i} xcss={surface}><Stack space="space.050"><Text weight="medium">{link.key}</Text><Text>{link.relation || link.direction}</Text><Text>{link.status || 'Status not recorded'}</Text></Stack></Box>):<Text>No linked work recorded.</Text>}{d.evidence.linksTruncated?<Text>Only the first 50 link records were inspected.</Text>:null}
    </Stack>:<Stack space="space.200">
     <Heading as="h3">Recently viewed work</Heading>
     <Text>Jira and Confluence items you recently viewed. These are not verified incident dependencies.</Text>
