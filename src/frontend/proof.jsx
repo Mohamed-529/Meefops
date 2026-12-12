@@ -1,0 +1,86 @@
+import React,{useState,useEffect,useRef} from 'react';
+import {Box,Stack,Heading,Text,Button,Inline,Lozenge,SectionMessage,Spinner,Textfield,Checkbox,Label,Link,xcss} from '@forge/react';
+import {invoke} from '@forge/bridge';
+
+const panel=xcss({padding:'space.200',borderColor:'color.border',borderWidth:'border.width',borderStyle:'solid',borderRadius:'border.radius'});
+const kinds={test:'Regression test',deployment:'Deployment',monitoring:'Monitoring',review:'Engineering review'};
+const verdicts={UNVERIFIED:'Unverified',CONTRADICTED:'Contradicted',READY_FOR_REVIEW:'Ready for human review',EVIDENCE_COMPLETE:'Evidence complete',SUPPORTED:'Supported',MISSING:'Missing'};
+const appearance=s=>s==='CONTRADICTED'?'removed':s==='READY_FOR_REVIEW'||s==='SUPPORTED'||s==='EVIDENCE_COMPLETE'?'success':'inprogress';
+export function Proof({evidence}){
+ const [rows,setRows]=useState([]);
+ const [state,setState]=useState({busy:true});
+ const [editing,setEditing]=useState(false);
+ const [dirty,setDirty]=useState(false);
+ const seq=useRef(0);
+ const keys=[...new Set(evidence.links.map(l=>l.key))];
+ const change=(key,patch)=>{setDirty(true);setState(s=>({...s,result:null,error:null}));setRows(r=>r.map(a=>a.key===key?{...a,...patch}:a));};
+ async function load(){
+  const id=++seq.current;
+  setState({busy:true});
+  try{
+   const contract=await invoke('getRemediationContract');
+   if(id!==seq.current)return;
+   setRows((contract?.actions??[]).map(a=>({...a,pageText:(a.pages??[]).join(', ')})));
+   setEditing(!contract);setDirty(false);
+   const result=contract?await invoke('assessRemediation'):null;
+   if(id===seq.current)setState({result});
+  }catch{if(id===seq.current)setState({error:'Could not load or assess the contract. Check access and retry.'});}
+ }
+ useEffect(()=>{load();return()=>{++seq.current;};},[]);
+ async function save(){
+  const id=++seq.current;
+  setState({busy:true});
+  try{
+   await invoke('saveRemediationContract',{actions:rows.map(a=>({key:a.key,fixAt:a.fixAt,requires:a.requires,pages:a.pageText.split(',').map(p=>p.trim()).filter(Boolean)}))});
+   if(id!==seq.current)return;
+   setDirty(false);setEditing(false);
+   const result=await invoke('assessRemediation');
+   if(id===seq.current)setState({result});
+  }catch{if(id===seq.current)setState({error:'Save or assessment failed. Check linked issues, timestamps, page IDs and permissions.'});}
+ }
+ const valid=rows.length>0&&rows.length<=20&&rows.every(a=>keys.includes(a.key)&&a.requires.length&&Number.isFinite(Date.parse(a.fixAt))&&Date.parse(a.fixAt)<=Date.now()&&a.pageText.split(',').map(p=>p.trim()).filter(Boolean).every(p=>/^\d{1,30}$/.test(p))&&a.pageText.split(',').filter(p=>p.trim()).length<=5);
+ return <Stack space="space.200">
+  <Heading as="h3">Proof of Fix</Heading>
+  <Text>Verify corrective work against required evidence. A closed issue is not proof of a fix.</Text>
+  {state.busy?<Inline space="space.100"><Spinner/><Text>Retrieving or saving verification records…</Text></Inline>:null}
+  {state.error?<SectionMessage appearance="warning" title="Verification unavailable"><Text>{state.error}</Text><Button onClick={load}>Reload saved contract</Button></SectionMessage>:null}
+  {!state.busy&&editing?<Stack space="space.200">
+   <Heading as="h4">Verification contract</Heading>
+   <Text>Private to you. Select linked corrective actions and specify the evidence required after each fix.</Text>
+   {!keys.length?<Text>No linked corrective actions available. Link the relevant Jira issues first.</Text>:null}
+   {[...new Set([...keys,...rows.map(a=>a.key)])].map(key=>{
+    const a=rows.find(r=>r.key===key);
+    return <Box key={key} xcss={panel}><Stack space="space.100">
+     <Checkbox label={key} isChecked={!!a} onChange={()=>{setDirty(true);setState(s=>({...s,result:null}));setRows(r=>a?r.filter(x=>x.key!==key):[...r,{key,fixAt:'',requires:['test'],pageText:''}]);}}/>
+     {a?<Stack space="space.100">
+      <Label labelFor={'fix-'+key}>Fix timestamp (ISO 8601, including timezone)</Label>
+      <Textfield id={'fix-'+key} value={a.fixAt} placeholder="2026-12-10T10:00:00Z" onChange={e=>change(key,{fixAt:e.target.value})}/>
+      <Text weight="medium">Required evidence</Text>
+      {Object.entries(kinds).map(([kind,label])=><Checkbox key={kind} label={label} isChecked={a.requires.includes(kind)} onChange={()=>change(key,{requires:a.requires.includes(kind)?a.requires.filter(k=>k!==kind):[...a.requires,kind]})}/>)}
+      <Label labelFor={'pages-'+key}>Confluence page IDs (optional, comma separated)</Label>
+      <Textfield id={'pages-'+key} value={a.pageText} onChange={e=>change(key,{pageText:e.target.value})}/>
+     </Stack>:null}
+    </Stack></Box>;
+   })}
+   <Button appearance="primary" isDisabled={!valid||state.busy} onClick={save}>Save and assess</Button>
+   <Button onClick={load}>Discard edits and reload</Button>
+  </Stack>:null}
+  {!state.busy&&!editing?<Inline space="space.100"><Button onClick={()=>setEditing(true)}>Edit contract</Button><Button onClick={load}>Reassess</Button></Inline>:null}
+  {dirty?<Text>Unsaved changes. Save to calculate a new verdict.</Text>:null}
+  {state.result&&!dirty&&!editing?<Stack space="space.200">
+   <Box xcss={panel}><Stack space="space.100">
+    <Heading as="h4">Remediation verdict</Heading>
+    <Lozenge appearance={appearance(state.result.state)}>{verdicts[state.result.state]??state.result.state}</Lozenge>
+    <Text>{state.result.actions.filter(a=>a.closureMismatch).length} closed actions with insufficient proof out of {state.result.actions.length} assessed.</Text>
+    <Text>No Jira status changes or production actions performed.</Text>
+   </Stack></Box>
+   {state.result.actions.map(a=><Box key={a.key} xcss={panel}><Stack space="space.100">
+    <Inline space="space.100"><Link href={'/browse/'+encodeURIComponent(a.key)}>{a.key}</Link><Lozenge appearance={appearance(a.state)}>{verdicts[a.state]??a.state}</Lozenge></Inline>
+    {a.closureMismatch?<SectionMessage appearance="warning" title="Closure mismatch"><Text>Work is closed but required proof is incomplete.</Text></SectionMessage>:null}
+    {a.checks.map(c=><Inline key={c.kind} spread="space-between"><Text>{kinds[c.kind]}</Text><Lozenge appearance={appearance(c.state)}>{verdicts[c.state]??c.state}</Lozenge></Inline>)}
+    <Text weight="medium">Source records</Text>
+    {state.result.sources.filter(s=>s.actionKey===a.key).map((s,i)=><Stack key={i} space="space.050"><Text>{s.kind==='jira'?'Jira '+s.sourceId:'Confluence '+s.sourceId} · {s.status??s.title??'Unavailable'}</Text><Text>{s.classification==='WORK_STATUS'?'Work status only':s.classification==='DOCUMENTATION_ONLY'?'Documentation only — not independent proof':'Source unavailable'}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>)}
+   </Stack></Box>)}
+  </Stack>:null}
+ </Stack>;
+}
