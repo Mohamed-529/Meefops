@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {verifyRemediation as verify} from '../src/remediation.js';
+const now=Date.parse('2026-12-12');
+const contract={incident:'OPS-1',actions:[{key:'OPS-2',closed:true,fixAt:'2026-12-10',requires:['test','deployment']}]};
+const record=(kind,outcome='pass',observedAt='2026-12-11')=>({actionKey:'OPS-2',kind,outcome,observedAt,sourceId:kind+'-1'});
+test('closed without proof is unverified',()=>{const r=verify(contract,[],now);assert.equal(r.state,'UNVERIFIED');assert.equal(r.actions[0].closureMismatch,true);});
+test('complete evidence only permits review',()=>{const r=verify(contract,[record('test'),record('deployment')],now);assert.equal(r.state,'READY_FOR_REVIEW');assert.equal(r.writeAuthorized,false);});
+test('failure overrides passing evidence',()=>assert.equal(verify(contract,[record('test'),record('test','fail'),record('deployment')],now).state,'CONTRADICTED'));
+test('pre-fix evidence does not count',()=>assert.equal(verify(contract,[record('test','pass','2026-12-09'),record('deployment')],now).state,'UNVERIFIED'));
+test('future evidence does not count',()=>assert.equal(verify(contract,[record('test','pass','2026-12-13'),record('deployment')],now).state,'UNVERIFIED'));
+test('unrelated evidence does not count',()=>assert.equal(verify(contract,[{...record('test'),actionKey:'OPS-3'},record('deployment')],now).state,'UNVERIFIED'));
+test('empty contract rejected',()=>assert.throws(()=>verify({...contract,actions:[]},[],now)));
+test('unknown proof type rejected',()=>assert.throws(()=>verify({...contract,actions:[{...contract.actions[0],requires:['done']}]},[],now)));
