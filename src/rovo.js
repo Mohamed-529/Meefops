@@ -1,3 +1,4 @@
+import {readAuthenticatedProof} from './forge-proof.js';
 import api,{route} from '@forge/api';
 import {collectIssue} from './evidence.js';
 import {collectTimeline} from './timeline.js';
@@ -29,6 +30,7 @@ export async function auditRemediation(payload,context){
  const contract=await service.get(scoped);
  if(!contract)return {incident,status:'NO_CONTRACT',message:'No remediation contract is saved for this user and incident.',writeAuthorized:false};
  const result=await assessContract(contract,{
+  readAuthenticatedProof,
   readIssue,
   readPage:async id=>{
    const response=await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`);
