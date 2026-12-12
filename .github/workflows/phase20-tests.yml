@@ -1,18 +1,18 @@
 name: Phase 20 tests
 on:
   push:
-    branches: [phase-20-attestation]
-  pull_request:
+    branches: [main, phase-20-attestation]
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
   tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: node --test test/attestation.test.js
-      - run: if [ -f package-lock.json ]; then npm ci; else npm install --ignore-scripts; fi
       - run: npm test
