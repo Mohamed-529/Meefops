@@ -1,9 +1,10 @@
 import {kvs,WhereConditions} from '@forge/kvs';
 import {attestationStore,contractIdentity} from './attestation-store.js';
+import {RETENTION_DAYS} from './privacy.js';
 
 const store=attestationStore({
  async insertOnce(key,value){
-  try{await kvs.set(key,value,{keyPolicy:'FAIL_IF_EXISTS'});return true;}
+  try{await kvs.set(key,value,{keyPolicy:'FAIL_IF_EXISTS',ttl:{value:RETENTION_DAYS,unit:'DAYS'}});return true;}
   catch(error){if(error?.code==='KEY_ALREADY_EXISTS'||error?.responseDetails?.status===409||await kvs.get(key))return false;throw error;}
  },
  async list(prefix,max){

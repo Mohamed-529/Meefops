@@ -1,15 +1,20 @@
-# Privacy notice — draft for owner approval
+# Privacy notice — owner approval required before public publication
 
 Meefops processes Jira issue identifiers, metadata and links, selected Confluence page metadata, Teamwork Graph context, Atlassian account identifiers, owner-scoped remediation contracts, signing credentials and submitted CI/CD attestation metadata. The purpose is corrective-action evidence assessment.
 
-Contracts and attestations are stored in Forge installation-local storage; signing credentials use Forge secret storage. The current manifest declares no external egress. Rovo actions may return assessment data to Atlassian Rovo for explanation. The app does not intentionally send issue data to a separate developer-operated analytics service.
+Contracts and attestations are stored in Forge installation-local storage (`@forge/kvs`); signing credentials use Forge encrypted secret storage (`kvs.setSecret`). The manifest declares no external egress (`Runs on Atlassian` eligible). Rovo actions may return assessment data to Atlassian Rovo for explanation. The app does not send issue data to any developer-operated external backend or analytics service.
 
-The seven-day evidence eligibility window is not a deletion policy. The current source implements owner-confirmed deletion of the current contract, its credential and stored attestations, and cleanup when replacing a contract. Deployment and live verification are pending. Older orphaned versions, concurrent submissions, account-wide deletion, automatic retention and uninstall cleanup require further verification and operator handling. Until then stored records may persist.
+## Retention and deletion
+- **Automatic retention:** Submitted CI/CD attestations are stored with a 30-day automatic Forge KVS TTL (`RETENTION_DAYS = 30`) and historical records older than 30 days can also be purged explicitly via `purgeExpiredEvidence`. Only attestations within the 7-day verification window are eligible for verdicts.
+- **Per-contract deletion & replacement cleanup:** Owners can delete a saved contract, its encrypted signing credential, and all stored attestations directly from the Jira panel (`deleteRemediationContract`, requiring explicit confirmation). Replacing a contract automatically revokes and erases the previous contract's credential and evidence. Deletion revokes the signing credential first and performs a post-drain concurrency check to prevent race-condition remnants.
+- **Account-wide deletion:** Authenticated users can erase all contracts, signing credentials, and evidence across all incidents via `deleteAccountRemediationData` (requires explicit confirmation).
+- **Uninstall lifecycle:** Atlassian Forge isolates storage per installation and removes installation storage upon app uninstall; `eraseInstallationData` is also provided for explicit installation-scoped cleanup.
 
+## Access and trust boundaries
 Access follows current-user Jira/Confluence permissions and owner-scoped contracts. Signed submissions are authenticated by scoped credentials. A signature authenticates the signer, not the underlying execution independently.
 
-For privacy or deletion requests, the owner must publish a verified contact channel before distribution. Atlassian platform processing is subject to Atlassian's own terms and privacy notices.
+## Contact and personal data declaration
+- **Support & privacy contact:** `https://github.com/Mohamed-529/Meefops/issues` (owner must confirm or replace with a dedicated private contact email before Marketplace publication).
+- **Personal data declaration:** **Yes** — Atlassian account identifiers (`accountId`) are stored with owner-scoped remediation contracts in Forge installation-local storage. Atlassian platform processing is subject to Atlassian's own terms and privacy notices.
 
-Personal data declaration: Yes — Atlassian account identifiers are stored with contracts. The owner must correct the Developer Console declaration and review applicable platform privacy reporting obligations.
-
-Status: draft; not an approved legal policy.
+Status: updated to reflect implemented retention and deletion controls; final legal approval by owner required before public Marketplace publication.
