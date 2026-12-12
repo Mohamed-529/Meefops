@@ -6,6 +6,7 @@ const surface = xcss({padding:'space.200',borderColor:'color.border',borderWidth
 const muted = xcss({padding:'space.200',backgroundColor:'color.background.neutral',borderRadius:'border.radius'});
 const labels = {'draft-postmortem':'Draft a postmortem','suggest-owner':'Review incident ownership','suggest-priority':'Review incident priority'};
 const display = value => value || 'Not recorded';
+const fieldLabels = {status:'Status',priority:'Priority',updated:'Last updated',created:'Created',ownership:'Ownership',resolution:'Resolution',assignee:'Ownership'};
 function Field({label,value}) {
  return <Stack space="space.050"><Text weight="medium">{label}</Text><Text>{display(value)}</Text></Stack>;
 }
@@ -28,12 +29,14 @@ function App(){
   catch {if(id===request.current)setState({error:true});}
  }
  async function loadContext(){
+  if(graph.loading)return;
   const id=++graphRequest.current;
   setGraph({loading:true});
   try {const data=await invoke('recentGraphContext');if(id===graphRequest.current)setGraph({data});}
   catch {if(id===graphRequest.current)setGraph({error:true});}
  }
  async function loadTimeline(){
+  if(timeline.loading)return;
   const id=++timelineRequest.current;
   setTimeline({loading:true});
   try{const data=await invoke('incidentTimeline');if(id===timelineRequest.current)setTimeline({data});}catch{if(id===timelineRequest.current)setTimeline({error:true});}
@@ -61,7 +64,7 @@ function App(){
     <Box xcss={surface}><Stack space="space.100">
      <Heading as="h3">Recommended next step</Heading>
      <Lozenge appearance={d.analysis.policy.decision==='BLOCK'?'removed':'inprogress'}>{d.analysis.policy.decision==='BLOCK'?'Blocked':'Review required'}</Lozenge>
-     <Text weight="medium">{labels[d.analysis.recommendation.action]||d.analysis.recommendation.action}</Text>
+     <Text weight="medium">{d.analysis.policy.decision==='BLOCK'?'Collect evidence before recommending an action':labels[d.analysis.recommendation.action]||d.analysis.recommendation.action}</Text>
      <Text>{d.analysis.policy.reason}</Text>
      <Text>No changes have been made to Jira.</Text>
     </Stack></Box>
@@ -70,7 +73,7 @@ function App(){
    </Stack>:view==='evidence'?<Stack space="space.200">
     <Heading as="h3">Source records</Heading>
     <Text>Retrieved from Jira using your current permissions. Issue metadata does not establish root cause.</Text>
-    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box><Heading as="h3">Issue change history</Heading><Text>Recorded Jira field changes, not service telemetry.</Text><Button onClick={loadTimeline} isDisabled={timeline.loading}>{timeline.data?'Refresh history':'Load history'}</Button>{timeline.loading?<Spinner/>:timeline.error?<SectionMessage appearance="warning" title="History unavailable"><Text>Check permissions or retry.</Text></SectionMessage>:timeline.data?<Stack space="space.100">{timeline.data.events.length?timeline.data.events.map(event=><Box key={event.id} xcss={surface}><Stack space="space.050"><Text>{event.at}</Text><Text weight="medium">{event.field}</Text><Text>{event.from || 'Not recorded'} → {event.to || 'Not recorded'}</Text></Stack></Box>):<Text>No supported changes in this page.</Text>}{timeline.data.partial?<Text>Partial history: only the first page and supported fields are shown.</Text>:null}</Stack>:null}<Heading as="h3">Linked work</Heading><Text>Recorded Jira relationships, not confirmed causes.</Text>{!d.evidence.linksAvailable?<Text>Link information unavailable.</Text>:d.evidence.links.length?d.evidence.links.map((link,i)=><Box key={i} xcss={surface}><Stack space="space.050"><Text weight="medium">{link.key}</Text><Text>{link.relation || link.direction}</Text><Text>{link.status || 'Status not recorded'}</Text></Stack></Box>):<Text>No linked work recorded.</Text>}{d.evidence.linksTruncated?<Text>Only the first 50 link records were inspected.</Text>:null}
+    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={fieldLabels[f.field]||f.field} value={f.value}/>)}{!d.analysis.facts.length?<Text>No recorded metadata available.</Text>:null}<Text>Source: {d.evidence.id}</Text></Stack></Box><Heading as="h3">Issue change history</Heading><Text>Recorded Jira field changes, not service telemetry.</Text><Button onClick={loadTimeline} isDisabled={timeline.loading}>{timeline.data?'Refresh history':'Load history'}</Button>{timeline.loading?<Spinner/>:timeline.error?<SectionMessage appearance="warning" title="History unavailable"><Text>Check permissions or retry.</Text></SectionMessage>:timeline.data?<Stack space="space.100">{timeline.data.events.length?timeline.data.events.map(event=><Box key={event.id} xcss={surface}><Stack space="space.050"><Text>{event.at}</Text><Text weight="medium">{fieldLabels[event.field]||event.field}</Text><Text>{event.from || 'Not recorded'} → {event.to || 'Not recorded'}</Text></Stack></Box>):<Text>No supported changes in this page.</Text>}{timeline.data.partial?<Text>Partial history: only the first page and supported fields are shown.</Text>:null}</Stack>:null}<Heading as="h3">Linked work</Heading><Text>Recorded Jira relationships, not confirmed causes.</Text>{!d.evidence.linksAvailable?<Text>Link information unavailable.</Text>:d.evidence.links.length?d.evidence.links.map((link,i)=><Box key={i} xcss={surface}><Stack space="space.050"><Text weight="medium"><Link href={'/browse/'+encodeURIComponent(link.key)}>{link.key}</Link></Text><Text>{link.relation || link.direction}</Text><Text>{link.status || 'Status not recorded'}</Text></Stack></Box>):<Text>No linked work recorded.</Text>}{d.evidence.linksTruncated?<Text>Only the first 50 link records were inspected.</Text>:null}
    </Stack>:<Stack space="space.200">
     <Heading as="h3">Recently viewed work</Heading>
     <Text>Jira and Confluence items you recently viewed. These are not verified incident dependencies.</Text>
