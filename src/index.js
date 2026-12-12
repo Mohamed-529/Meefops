@@ -1,4 +1,5 @@
 import {readAuthenticatedProof} from './forge-proof.js';
+import {credentialService} from './credentials.js';
 import api, {route} from '@forge/api';
 import {kvs} from '@forge/kvs';
 import {contractService} from './contracts.js';
@@ -31,8 +32,13 @@ resolver.define('incidentTimeline',async ({context})=>{
  return collectTimeline(context.extension?.issue?.key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}/changelog?maxResults=50`));
 });
 const contracts=contractService({store:kvs,readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=issuelinks`))});
+const credentials=credentialService({getContract:ctx=>contracts.get(ctx),getSecret:k=>kvs.getSecret(k),setSecret:(k,v)=>kvs.setSecret(k,v)});
 resolver.define('getRemediationContract',({context})=>contracts.get(context));
 resolver.define('saveRemediationContract',({context,payload})=>contracts.save(context,payload));
+resolver.define('getProofCredentialStatus',({context})=>credentials.status(context));
+resolver.define('provisionProofCredential',({context,payload})=>credentials.provision(context,payload));
+resolver.define('rotateProofCredential',({context})=>credentials.rotate(context));
+resolver.define('revokeProofCredential',({context})=>credentials.revoke(context));
 resolver.define('assessRemediation',async ({context})=>{
  const contract=await contracts.get(context);
  if(!contract)return null;

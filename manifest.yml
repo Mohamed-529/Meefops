@@ -4,7 +4,28 @@ modules:
       function: receive-proof-fn
       urlFormat: v2
       response:
-        type: dynamic
+        type: static
+        outputs:
+          - key: accepted
+            statusCode: 200
+            contentType: application/json
+            body: '{"ok":true}'
+          - key: bad-request
+            statusCode: 400
+            contentType: application/json
+            body: '{"ok":false}'
+          - key: rejected
+            statusCode: 401
+            contentType: application/json
+            body: '{"ok":false}'
+          - key: method-not-allowed
+            statusCode: 405
+            contentType: application/json
+            body: '{"ok":false}'
+          - key: replay
+            statusCode: 409
+            contentType: application/json
+            body: '{"ok":false}'
   jira:issuePanel:
     - key: meefops-incident
       resource: main

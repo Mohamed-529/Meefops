@@ -9,6 +9,9 @@ const appearance=s=>s==='CONTRADICTED'?'removed':s==='READY_FOR_REVIEW'||s==='SU
 export function Proof({evidence}){
  const [rows,setRows]=useState([]);
  const [state,setState]=useState({busy:true});
+ const [cred,setCred]=useState({});
+ const [credProvider,setCredProvider]=useState('github');
+ const [credRepo,setCredRepo]=useState('');
  const [editing,setEditing]=useState(false);
  const [dirty,setDirty]=useState(false);
  const seq=useRef(0);
@@ -26,6 +29,9 @@ export function Proof({evidence}){
    const rawResult=contract?await invoke('assessRemediation'):null;
    const result=Array.isArray(rawResult?.actions)?rawResult:null;
    if(id===seq.current)setState({result});
+   if(contract){
+    try{const cs=await invoke('getProofCredentialStatus');if(id===seq.current&&cs&&typeof cs==='object')setCred(cs);}catch{}
+   }else{setCred({});}
   }catch{if(id===seq.current)setState({error:'Could not load or assess the contract. Check access and retry.'});}
  }
  useEffect(()=>{load();return()=>{++seq.current;};},[]);
@@ -39,7 +45,16 @@ export function Proof({evidence}){
    const rawResult=await invoke('assessRemediation');
    const result=Array.isArray(rawResult?.actions)?rawResult:null;
    if(id===seq.current)setState({result});
+   try{const cs=await invoke('getProofCredentialStatus');if(id===seq.current&&cs&&typeof cs==='object')setCred(cs);}catch{}
   }catch{if(id===seq.current)setState({error:'Save or assessment failed. Check linked issues, timestamps, page IDs and permissions.'});}
+ }
+ async function manageCredential(action){
+  setCred(c=>({...c,busy:true,error:null}));
+  try{
+   const res=action==='provision'?await invoke('provisionProofCredential',{provider:credProvider,repository:credRepo}):action==='rotate'?await invoke('rotateProofCredential'):await invoke('revokeProofCredential');
+   setCred({...res,busy:false});
+   await load();
+  }catch{setCred(c=>({...c,busy:false,error:'Credential action failed. Check provider/repository format.'}));}
  }
  const valid=rows.length>0&&rows.length<=20&&rows.every(a=>keys.includes(a.key)&&a.requires.length&&Number.isFinite(Date.parse(a.fixAt))&&Date.parse(a.fixAt)<=Date.now()&&a.pageText.split(',').map(p=>p.trim()).filter(Boolean).every(p=>/^\d{1,30}$/.test(p))&&a.pageText.split(',').filter(p=>p.trim()).length<=5);
  return <Stack space="space.200">
@@ -83,11 +98,31 @@ export function Proof({evidence}){
     {a.checks.map(c=><Inline key={c.kind} spread="space-between"><Text>{kinds[c.kind]}</Text><Lozenge appearance={appearance(c.state)}>{verdicts[c.state]??c.state}</Lozenge></Inline>)}
     <Text weight="medium">Source records</Text>
     {state.result.sources.filter(s=>s.actionKey===a.key).map((s,i)=>{
-     const sourceLabel=s.kind==='jira'?'Jira '+s.sourceId:s.kind==='confluence'?'Confluence '+s.sourceId:s.kind==='teamwork-graph'?'Teamwork Graph ('+(s.artifactType||'artifact')+')':s.kind==='attestation'?'CI/CD attestation':s.sourceId;
-     const classLabel=s.classification==='WORK_STATUS'?'Recorded incident relationship / work status only':s.classification==='DOCUMENTATION_ONLY'?'Documentation only — not independent proof':s.classification==='DEVELOPMENT_ARTIFACT'?'Development artifact (Teamwork Graph) — context only, not independent CI proof':s.classification==='ATTESTATION'?'Authenticated CI/CD attestation':'Evidence unavailable';
-     return <Stack key={i} space="space.050"><Text>{sourceLabel} · {s.title??s.status??'Unavailable'}{s.status&&s.title?' ('+s.status+')':''}</Text><Text>{classLabel}{s.provider?' · '+s.provider:''}{s.environment?' · '+s.environment:''}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>;
+     const sourceLabel=s.kind==='jira'?'Jira '+s.sourceId:s.kind==='confluence'?'Confluence '+s.sourceId:s.kind==='teamwork-graph'?'Teamwork Graph ('+(s.artifactType||'artifact')+')':s.classification==='AUTHENTICATED_ATTESTATION'?'CI/CD attestation ('+s.kind+')':s.sourceId;
+     const classLabel=s.classification==='WORK_STATUS'?'Recorded incident relationship / work status only':s.classification==='DOCUMENTATION_ONLY'?'Documentation only — not independent proof':s.classification==='DEVELOPMENT_ARTIFACT'?'Development artifact (Teamwork Graph) — context only, not independent CI proof':s.classification==='AUTHENTICATED_ATTESTATION'?'Authenticated CI/CD attestation'+(s.outcome?' · '+s.outcome:''):'Evidence unavailable';
+     return <Stack key={i} space="space.050"><Text>{sourceLabel} · {s.title??s.status??s.sourceId??'Unavailable'}{s.status&&s.title?' ('+s.status+')':''}</Text><Text>{classLabel}{s.provider?' · '+s.provider:''}{s.environment?' · '+s.environment:''}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>;
     })}
    </Stack></Box>)}
+   <Box xcss={panel}><Stack space="space.100">
+    <Heading as="h4">CI/CD attestation credential</Heading>
+    <Text>Secrets are stored encrypted in Forge KVS and never displayed in UI or logs.</Text>
+    {cred.error?<SectionMessage appearance="warning" title="Credential error"><Text>{cred.error}</Text></SectionMessage>:null}
+    {cred.configured?<Stack space="space.050">
+     <Inline space="space.100" alignBlock="center"><Lozenge appearance={cred.revoked?'removed':'success'}>{cred.revoked?'Revoked':'Active'}</Lozenge><Text>{cred.provider} · {cred.repository}</Text></Inline>
+     <Text>Credential ID: {cred.id}</Text>
+     <Text>Contract ID: {cred.contractId?cred.contractId.slice(0,16)+'…'+cred.contractId.slice(-8):''}</Text>
+     <Inline space="space.100"><Button onClick={()=>manageCredential('rotate')} isDisabled={cred.busy}>Rotate secret</Button>{!cred.revoked?<Button appearance="warning" onClick={()=>manageCredential('revoke')} isDisabled={cred.busy}>Revoke</Button>:null}</Inline>
+    </Stack>:<Stack space="space.100">
+     <Label labelFor="cred-repo">Repository (owner/repo)</Label>
+     <Textfield id="cred-repo" value={credRepo} placeholder="Mohamed-529/Meefops" onChange={e=>setCredRepo(e.target.value)}/>
+     <Inline space="space.100">
+      <Button appearance={credProvider==='github'?'primary':'subtle'} onClick={()=>setCredProvider('github')}>GitHub</Button>
+      <Button appearance={credProvider==='bitbucket'?'primary':'subtle'} onClick={()=>setCredProvider('bitbucket')}>Bitbucket</Button>
+      <Button appearance={credProvider==='gitlab'?'primary':'subtle'} onClick={()=>setCredProvider('gitlab')}>GitLab</Button>
+     </Inline>
+     <Button appearance="primary" isDisabled={!credRepo.trim()||cred.busy} onClick={()=>manageCredential('provision')}>Provision credential</Button>
+    </Stack>}
+   </Stack></Box>
   </Stack>:null}
  </Stack>;
 }
