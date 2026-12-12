@@ -1,26 +1,74 @@
-import React,{useEffect,useState} from 'react';
-import ForgeReconciler,{Text,Stack,Heading,Button,SectionMessage,Lozenge,Inline,Box,xcss,Spinner} from '@forge/react';
+import React, {useEffect, useState, useRef} from 'react';
+import ForgeReconciler, {Text, Stack, Heading, Button, SectionMessage, Lozenge, Inline, Box, xcss, Spinner, Link} from '@forge/react';
 import {invoke} from '@forge/bridge';
-const panel=xcss({padding:'space.200',borderColor:'color.border',borderWidth:'border.width',borderStyle:'solid',borderRadius:'border.radius'});
+
+const surface = xcss({padding:'space.200',borderColor:'color.border',borderWidth:'border.width',borderStyle:'solid',borderRadius:'border.radius'});
+const muted = xcss({padding:'space.200',backgroundColor:'color.background.neutral',borderRadius:'border.radius'});
+const labels = {'draft-postmortem':'Draft a postmortem','suggest-owner':'Review incident ownership','suggest-priority':'Review incident priority'};
+const display = value => value || 'Not recorded';
+function Field({label,value}) {
+ return <Stack space="space.050"><Text weight="medium">{label}</Text><Text>{display(value)}</Text></Stack>;
+}
 function App(){
  const [state,setState]=useState({loading:true});
  const [graph,setGraph]=useState({});
- async function load(){setState({loading:true});try{setState({data:await invoke('incidentEvidence')});}catch{setState({error:true});}}
- async function context(){setGraph({loading:true});try{setGraph({data:await invoke('recentGraphContext')});}catch{setGraph({error:true});}}
- useEffect(()=>{load();},[]);
+ const [view,setView]=useState('review');
+ const request=useRef(0);
+ const graphRequest=useRef(0);
+ async function load(){
+  const id=++request.current;
+  ++graphRequest.current;
+  setGraph({});
+  setState({loading:true});
+  try {const data=await invoke('incidentEvidence');if(id===request.current)setState({data});}
+  catch {if(id===request.current)setState({error:true});}
+ }
+ async function loadContext(){
+  const id=++graphRequest.current;
+  setGraph({loading:true});
+  try {const data=await invoke('recentGraphContext');if(id===graphRequest.current)setGraph({data});}
+  catch {if(id===graphRequest.current)setGraph({error:true});}
+ }
+ useEffect(()=>{load();return()=>{++request.current;++graphRequest.current;};},[]);
  const d=state.data;
  return <Stack space="space.300">
- <Heading as="h2">Meefops | Evidence before action</Heading>
- <Inline space="space.100"><Lozenge appearance="default">Read only</Lozenge><Lozenge appearance="inprogress">Human review</Lozenge></Inline>
- <Button onClick={load} isDisabled={state.loading}>Refresh incident</Button>
- {state.loading?<Spinner/>:state.error?<SectionMessage appearance="error" title="Evidence unavailable"><Text>Check Jira access and retry.</Text></SectionMessage>:d?<Stack space="space.200">
- <Box xcss={panel}><Stack space="space.100"><Heading as="h3">{d.evidence.id}: {d.evidence.summary}</Heading><Text>Status: {d.evidence.status}</Text><Text>Priority: {d.evidence.priority}</Text><Text>Updated: {d.evidence.updated}</Text></Stack></Box>
- <Heading as="h3">Verified issue facts</Heading>{d.analysis.facts.map(f=><Text key={f.field}>{f.field}: {f.value} [{f.evidenceId}]</Text>)}
- <Heading as="h3">Hypotheses and evidence gaps</Heading>{d.analysis.hypotheses.map((h,i)=><Box key={i} xcss={panel}><Stack space="space.100"><Text>{h.statement}</Text><Text>Confidence: {h.confidence}</Text><Text>Required: {h.requiredEvidence.join(', ')}</Text></Stack></Box>)}
- <SectionMessage appearance="warning" title="Decision requires review"><Text>{d.analysis.recommendation.action}: {d.analysis.policy.reason}</Text></SectionMessage>
- </Stack>:null}
- <Heading as="h3">Teamwork context</Heading><Text>Recently viewed work is not verified incident evidence.</Text><Button onClick={context} isDisabled={graph.loading}>Load recent context</Button>
- {graph.loading?<Spinner/>:graph.error?<SectionMessage appearance="warning" title="Graph unavailable"><Text>Check permissions or try again.</Text></SectionMessage>:graph.data?<Stack space="space.100">{graph.data.items.length?graph.data.items.map(n=><Text key={n.id}>{n.type}: {n.title}</Text>):<Text>No recent context found.</Text>}{graph.data.hasMore?<Text>Additional results exist.</Text>:null}</Stack>:null}
+  <Inline alignBlock="center" spread="space-between" space="space.100">
+   <Heading as="h2">Incident review</Heading>
+   <Button appearance="subtle" onClick={load} isDisabled={state.loading}>Refresh</Button>
+  </Inline>
+  {state.loading?<Inline alignBlock="center" space="space.100"><Spinner/><Text>Retrieving Jira issue…</Text></Inline>:state.error?<SectionMessage appearance="error" title="Could not retrieve this issue"><Stack space="space.100"><Text>Check your Jira permissions or try again.</Text><Button onClick={load}>Retry</Button></Stack></SectionMessage>:d?<Stack space="space.300">
+   <Stack space="space.100">
+    <Text><Link href={'/browse/'+encodeURIComponent(d.evidence.id)}>{d.evidence.id}</Link> · Jira</Text>
+    <Heading as="h3">{display(d.evidence.summary)}</Heading>
+    <Inline space="space.100" alignBlock="center"><Lozenge>{display(d.evidence.status)}</Lozenge><Text>Priority: {display(d.evidence.priority)}</Text></Inline>
+    <Text>Issue updated: {display(d.evidence.updated)}</Text>
+   </Stack>
+   <Inline space="space.100">
+    <Button appearance={view==='review'?'primary':'subtle'} onClick={()=>setView('review')}>Review</Button>
+    <Button appearance={view==='evidence'?'primary':'subtle'} onClick={()=>setView('evidence')}>Evidence</Button>
+    <Button appearance={view==='context'?'primary':'subtle'} onClick={()=>setView('context')}>Recent work</Button>
+   </Inline>
+   {view==='review'?<Stack space="space.200">
+    <Box xcss={surface}><Stack space="space.100">
+     <Heading as="h3">Recommended next step</Heading>
+     <Lozenge appearance={d.analysis.policy.decision==='BLOCK'?'removed':'inprogress'}>{d.analysis.policy.decision==='BLOCK'?'Blocked':'Review required'}</Lozenge>
+     <Text weight="medium">{labels[d.analysis.recommendation.action]||d.analysis.recommendation.action}</Text>
+     <Text>{d.analysis.policy.reason}</Text>
+     <Text>No changes have been made to Jira.</Text>
+    </Stack></Box>
+    <Heading as="h3">What is still unknown</Heading>
+    {d.analysis.hypotheses.map((h,i)=><Box key={i} xcss={muted}><Stack space="space.100"><Text>{h.statement}</Text><Text weight="medium">Evidence to collect</Text>{h.requiredEvidence.map(item=><Text key={item}>• {item}</Text>)}</Stack></Box>)}
+   </Stack>:view==='evidence'?<Stack space="space.200">
+    <Heading as="h3">Source records</Heading>
+    <Text>Retrieved from Jira using your current permissions. Issue metadata does not establish root cause.</Text>
+    <Box xcss={surface}><Stack space="space.200">{d.analysis.facts.map(f=><Field key={f.field} label={f.field==='status'?'Status':f.field==='priority'?'Priority':f.field} value={f.value}/>)}<Text>Source: {d.evidence.id}</Text></Stack></Box>
+   </Stack>:<Stack space="space.200">
+    <Heading as="h3">Recently viewed work</Heading>
+    <Text>Jira and Confluence items you recently viewed. These are not verified incident dependencies.</Text>
+    <Button onClick={loadContext} isDisabled={graph.loading}>{graph.data?'Refresh recent work':'Load recent work'}</Button>
+    {graph.loading?<Inline space="space.100"><Spinner/><Text>Retrieving context…</Text></Inline>:graph.error?<SectionMessage appearance="warning" title="Context unavailable"><Text>Check access or retry.</Text></SectionMessage>:graph.data?<Stack space="space.100">{graph.data.items.length?graph.data.items.map(n=><Box key={n.id} xcss={surface}><Stack space="space.050"><Text>{n.type==='JiraWorkItem'?'Jira':'Confluence'}</Text><Text weight="medium">{display(n.title)}</Text></Stack></Box>):<Text>No recently viewed items found.</Text>}{graph.data.hasMore?<Text>Showing the first page of results.</Text>:null}</Stack>:null}
+   </Stack>}
+  </Stack>:null}
  </Stack>;
 }
 ForgeReconciler.render(<App/>);
