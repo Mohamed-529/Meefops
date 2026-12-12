@@ -14,6 +14,7 @@ export function Proof({evidence}){
  const [credRepo,setCredRepo]=useState('');
  const [editing,setEditing]=useState(false);
  const [dirty,setDirty]=useState(false);
+ const [confirmDelete,setConfirmDelete]=useState(false);
  const seq=useRef(0);
  const keys=[...new Set(evidence.links.map(l=>l.key))];
  const change=(key,patch)=>{setDirty(true);setState(s=>({...s,result:null,error:null}));setRows(r=>r.map(a=>a.key===key?{...a,...patch}:a));};
@@ -48,6 +49,15 @@ export function Proof({evidence}){
    try{const cs=await invoke('getProofCredentialStatus');if(id===seq.current&&cs&&typeof cs==='object')setCred(cs);}catch{}
   }catch{if(id===seq.current)setState({error:'Save or assessment failed. Check linked issues, timestamps, page IDs and permissions.'});}
  }
+ async function removeContract(){
+  if(!confirmDelete)return;
+  ++seq.current;
+  setState({busy:true});
+  try{
+   await invoke('deleteRemediationContract',{confirm:true});
+   setConfirmDelete(false);setCred({});await load();
+  }catch{setState({error:'Deletion incomplete or unavailable. Reload and retry.'});}
+ }
  async function manageCredential(action){
   setCred(c=>({...c,busy:true,error:null}));
   try{
@@ -80,6 +90,7 @@ export function Proof({evidence}){
      </Stack>:null}
     </Stack></Box>;
    })}
+   <Text>Replacing a saved contract removes its previous signing credential and evidence. A new credential is required.</Text>
    <Button appearance="primary" isDisabled={!valid||state.busy} onClick={save}>Save and assess</Button>
    <Button onClick={load}>Discard edits and reload</Button>
   </Stack>:null}
@@ -103,6 +114,12 @@ export function Proof({evidence}){
      return <Stack key={i} space="space.050"><Text>{sourceLabel} · {s.title??s.status??s.sourceId??'Unavailable'}{s.status&&s.title?' ('+s.status+')':''}</Text><Text>{classLabel}{s.provider?' · '+s.provider:''}{s.environment?' · '+s.environment:''}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>;
     })}
    </Stack></Box>)}
+   <Box xcss={panel}><Stack space="space.100">
+    <Heading as="h4">Stored contract data</Heading>
+    <Text>Delete this private contract, its signing credential and stored evidence. Jira issues and Confluence pages are not deleted.</Text>
+    <Checkbox label="I understand this cannot be undone" isChecked={confirmDelete} onChange={()=>setConfirmDelete(v=>!v)}/>
+    <Button appearance="danger" isDisabled={!confirmDelete||cred.busy} onClick={removeContract}>Delete contract and evidence</Button>
+   </Stack></Box>
    <Box xcss={panel}><Stack space="space.100">
     <Heading as="h4">CI/CD attestation credential</Heading>
     <Text>Secrets are stored encrypted in Forge KVS and never displayed in UI or logs.</Text>
