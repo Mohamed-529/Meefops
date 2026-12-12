@@ -1,0 +1,35 @@
+name: Signed regression evidence
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: meefops-proof
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Execute regression suite
+        id: regression
+        shell: bash
+        run: |
+          set +e
+          npm test > regression.log 2>&1
+          code=$?
+          echo "exit_code=$code" >> "$GITHUB_OUTPUT"
+          cat regression.log
+          exit "$code"
+      - name: Sign and submit actual test outcome
+        if: always() && steps.regression.outputs.exit_code != ''
+        env:
+          PROOF_URL: ${{ secrets.MEEFOPS_PROOF_URL }}
+          PROOF_SECRET: ${{ secrets.MEEFOPS_PROOF_SECRET }}
+          PROOF_CONTRACT: ${{ vars.MEEFOPS_CONTRACT_ID }}
+          PROOF_ISSUE: ${{ vars.MEEFOPS_ACTION_KEY }}
+          TEST_EXIT: ${{ steps.regression.outputs.exit_code }}
+        run: node scripts/send-proof.mjs
