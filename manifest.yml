@@ -53,6 +53,7 @@ resources:
     path: src/frontend/index.jsx
 permissions:
   scopes:
+    - storage:app
     - read:jira-work
     - read:graph:user:atlassian
     - read:graph:issue:jira
