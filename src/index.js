@@ -1,3 +1,4 @@
+import {readAuthenticatedProof} from './forge-proof.js';
 import api, {route} from '@forge/api';
 import {kvs} from '@forge/kvs';
 import {contractService} from './contracts.js';
@@ -38,6 +39,7 @@ resolver.define('assessRemediation',async ({context})=>{
  const {assessContract}=await import('./proof-evidence.js');
  const {incidentDevelopmentArtifacts}=await import('./graph.js');
  return assessContract(contract,{
+  readAuthenticatedProof,
   readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=status,updated,issuelinks`)),
   readPage:async id=>{
    const response=await api.asUser().requestConfluence(route`/wiki/api/v2/pages/${id}`);
