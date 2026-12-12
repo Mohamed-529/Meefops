@@ -1,6 +1,6 @@
 export const query = `query MeefopsContext($userId: ID!) {
  atlassianUserRecentlyViewed(userId: $userId, since: "P7D", first: 25) {
- edges { node { __typename ... on JiraWorkItem { id title } ... on ConfluencePage { id title } } }
+ edges { node { __typename ... on JiraWorkItem { id title: summary } ... on ConfluencePage { id title } } }
  pageInfo { hasNextPage endCursor }
  }
 }`;
@@ -9,7 +9,11 @@ export async function recentContext(accountId,request) {
  const response=await request(query,{userId:'ari:cloud:identity::user/'+accountId});
  if(!response.ok) throw new Error('Graph unavailable');
  const body=await response.json();
- if(body.errors?.length || !body.data?.atlassianUserRecentlyViewed) throw new Error('Graph query incomplete');
+ if(body.errors?.length || !body.data?.atlassianUserRecentlyViewed) {
+  const codes=(Array.isArray(body.errors)?body.errors:[]).map(e=>e?.extensions?.code);
+  const category=codes.some(c=>['FORBIDDEN','UNAUTHENTICATED'].includes(c))?'ACCESS':codes.some(c=>c==='GRAPHQL_VALIDATION_FAILED')?'SCHEMA':'INCOMPLETE';
+  throw new Error('Graph query incomplete: '+category);
+ }
  const result=body.data.atlassianUserRecentlyViewed;
  if(!Array.isArray(result.edges)) throw new Error('Invalid graph results');
  const seen=new Set();
