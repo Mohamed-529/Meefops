@@ -6,4 +6,8 @@ resolver.define('incidentEvidence',async ({context})=>{
  const key=context.extension?.issue?.key;
  return collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=summary,status,priority,updated`));
 });
+resolver.define('recentGraphContext',async ({context})=>{
+ const {recentContext}=await import('./graph.js');
+ return recentContext(context.accountId,(q,v)=>api.asUser().requestTeamworkGraph(q,v));
+});
 export const handler=resolver.getDefinitions();
