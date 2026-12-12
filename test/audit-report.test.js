@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditReport} from '../src/audit-report.js';
+const sample={state:'UNVERIFIED',actions:[{key:'OPS-2',state:'UNVERIFIED',closureMismatch:true,checks:[{kind:'test',state:'MISSING',sources:[]}]}],sources:[{actionKey:'OPS-2',kind:'jira',sourceId:'OPS-2',classification:'WORK_STATUS'}]};
+test('reports missing evidence without elevating Jira status',()=>{const r=auditReport('OPS-1',sample);assert.equal(r.status,'UNVERIFIED');assert.equal(r.writeAuthorized,false);assert.equal(r.actions[0].checks[0].status,'MISSING');});
+test('contradicted verdict stays contradicted',()=>{const r=auditReport('OPS-1',{...sample,state:'CONTRADICTED',actions:[{...sample.actions[0],state:'CONTRADICTED',checks:[{kind:'test',state:'CONTRADICTED',sources:['ci:run']}] }]});assert.equal(r.status,'CONTRADICTED');});
+test('review ready never authorizes writes',()=>assert.equal(auditReport('OPS-1',{...sample,state:'READY_FOR_REVIEW',actions:[{key:'OPS-2',state:'EVIDENCE_COMPLETE',checks:[{kind:'test',state:'SUPPORTED',sources:['ci:1']}]}]}).writeAuthorized,false));
+test('malformed incident rejected',()=>assert.throws(()=>auditReport('wrong',sample)));
+test('invalid verdict rejected',()=>assert.throws(()=>auditReport('OPS-1',{...sample,state:'APPROVED'})));
+test('unsupported check type rejected',()=>assert.throws(()=>auditReport('OPS-1',{...sample,actions:[{...sample.actions[0],checks:[{kind:'status',state:'SUPPORTED'}]}]})));
+test('source text is bounded and not executed',()=>{const r=auditReport('OPS-1',{...sample,sources:[{actionKey:'OPS-2',kind:'jira',sourceId:'x'.repeat(2000),classification:'WORK_STATUS'}]});assert.equal(r.sources[0].sourceId.length,180);});
