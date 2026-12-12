@@ -49,6 +49,9 @@ resources:
 permissions:
   scopes:
     - read:jira-work
+    - read:graph:user:atlassian
+    - read:graph:issue:jira
+    - read:graph:page:confluence
 app:
   rovo:
     tag: meefops
