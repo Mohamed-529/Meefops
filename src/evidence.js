@@ -18,8 +18,8 @@ export async function collectIssue(key, requestIssue) {
    const identity=JSON.stringify([key,direction,relation]);
    if(key===safeKey||seen.has(identity))continue;
    seen.add(identity);
-   links.push({key,direction,relation,status:clean(target.fields?.status?.name)});
+   links.push({key,issueId:clean(target.id,64),direction,relation,status:clean(target.fields?.status?.name)});
   }
  }
- return {id:safeKey,source:'jira',summary:clean(fields.summary,500),status:clean(fields.status?.name),statusCategory:clean(fields.status?.statusCategory?.key),priority:clean(fields.priority?.name),updated:clean(fields.updated),created:clean(fields.created),ownership:fields.assignee===null?'Unassigned':fields.assignee?.accountId?'Assigned':'',resolution:clean(fields.resolution?.name),links,linksAvailable:Array.isArray(fields.issuelinks),linksTruncated:Array.isArray(fields.issuelinks)&&fields.issuelinks.length>50};
+ return {id:safeKey,issueId:issue.id,source:'jira',summary:clean(fields.summary,500),status:clean(fields.status?.name),statusCategory:clean(fields.status?.statusCategory?.key),priority:clean(fields.priority?.name),updated:clean(fields.updated),created:clean(fields.created),ownership:fields.assignee===null?'Unassigned':fields.assignee?.accountId?'Assigned':'',resolution:clean(fields.resolution?.name),links,linksAvailable:Array.isArray(fields.issuelinks),linksTruncated:Array.isArray(fields.issuelinks)&&fields.issuelinks.length>50};
 }

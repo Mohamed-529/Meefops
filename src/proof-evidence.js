@@ -1,7 +1,7 @@
 import {issueKey} from './policy.js';
 import {verifyRemediation} from './remediation.js';
 
-export async function assessContract(contract,{readIssue,readPage},now=Date.now()){
+export async function assessContract(contract,{readIssue,readPage,readGraphArtifacts},now=Date.now()){
  const incident=await readIssue(issueKey(contract.incident));
  const linked=new Set(incident.links.map(l=>l.key));
  const actions=[];
@@ -20,7 +20,20 @@ export async function assessContract(contract,{readIssue,readPage},now=Date.now(
     sources.push({actionKey:action.key,kind:'confluence',sourceId:pageId,title:page.title,observedAt:page.updated,classification:'DOCUMENTATION_ONLY'});
    }catch{sources.push({actionKey:action.key,kind:'confluence',sourceId:pageId,classification:'UNAVAILABLE'});}
   }
+  if(typeof readGraphArtifacts==='function'&&issue.issueId){
+   try{
+    const graph=await readGraphArtifacts({issueKey:issue.id,issueId:issue.issueId});
+    const list=Array.isArray(graph?.artifacts)?graph.artifacts.slice(0,10):[];
+    for(const a of list){
+     if(!a||a.issueKey!==action.key||typeof a.id!=='string'||!a.id)continue;
+     sources.push({actionKey:action.key,kind:'teamwork-graph',artifactType:a.artifactType||'artifact',sourceId:a.id,title:a.title,status:a.state||undefined,provider:a.provider||undefined,environment:a.environment||undefined,observedAt:a.observedAt||undefined,url:a.url||undefined,classification:'DEVELOPMENT_ARTIFACT'});
+    }
+   }catch{
+    sources.push({actionKey:action.key,kind:'teamwork-graph',sourceId:action.key,classification:'UNAVAILABLE'});
+   }
+  }
  }
- // Work status and documentation are not independent test or deployment outcomes.
+ // Work status, documentation, and Teamwork Graph development artifacts are contextual provenance,
+ // never independent authenticated CI/CD proof of test or deployment outcomes.
  return {...verifyRemediation({...contract,actions},[],now),sources};
 }

@@ -59,6 +59,11 @@ permissions:
     - read:graph:user:atlassian
     - read:graph:issue:jira
     - read:graph:page:confluence
+    - read:graph:pull-request:external
+    - read:graph:commit:external
+    - read:graph:build:external
+    - read:graph:deployment:external
+    - read:graph:repository:external
 app:
   rovo:
     tag: meefops

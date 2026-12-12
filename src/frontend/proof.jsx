@@ -82,7 +82,11 @@ export function Proof({evidence}){
     {a.closureMismatch?<SectionMessage appearance="warning" title="Closure mismatch"><Text>Work is closed but required proof is incomplete.</Text></SectionMessage>:null}
     {a.checks.map(c=><Inline key={c.kind} spread="space-between"><Text>{kinds[c.kind]}</Text><Lozenge appearance={appearance(c.state)}>{verdicts[c.state]??c.state}</Lozenge></Inline>)}
     <Text weight="medium">Source records</Text>
-    {state.result.sources.filter(s=>s.actionKey===a.key).map((s,i)=><Stack key={i} space="space.050"><Text>{s.kind==='jira'?'Jira '+s.sourceId:'Confluence '+s.sourceId} · {s.status??s.title??'Unavailable'}</Text><Text>{s.classification==='WORK_STATUS'?'Work status only':s.classification==='DOCUMENTATION_ONLY'?'Documentation only — not independent proof':'Source unavailable'}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>)}
+    {state.result.sources.filter(s=>s.actionKey===a.key).map((s,i)=>{
+     const sourceLabel=s.kind==='jira'?'Jira '+s.sourceId:s.kind==='confluence'?'Confluence '+s.sourceId:s.kind==='teamwork-graph'?'Teamwork Graph ('+(s.artifactType||'artifact')+')':s.kind==='attestation'?'CI/CD attestation':s.sourceId;
+     const classLabel=s.classification==='WORK_STATUS'?'Recorded incident relationship / work status only':s.classification==='DOCUMENTATION_ONLY'?'Documentation only — not independent proof':s.classification==='DEVELOPMENT_ARTIFACT'?'Development artifact (Teamwork Graph) — context only, not independent CI proof':s.classification==='ATTESTATION'?'Authenticated CI/CD attestation':'Evidence unavailable';
+     return <Stack key={i} space="space.050"><Text>{sourceLabel} · {s.title??s.status??'Unavailable'}{s.status&&s.title?' ('+s.status+')':''}</Text><Text>{classLabel}{s.provider?' · '+s.provider:''}{s.environment?' · '+s.environment:''}</Text>{s.observedAt?<Text>{s.observedAt}</Text>:null}</Stack>;
+    })}
    </Stack></Box>)}
   </Stack>:null}
  </Stack>;

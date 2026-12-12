@@ -11,9 +11,19 @@ resolver.define('incidentEvidence',async ({context})=>{
  const {investigate}=await import('./intelligence.js');
  return {evidence,analysis:investigate(evidence)};
 });
-resolver.define('recentGraphContext',async ({context})=>{
+resolver.define('recentGraphContext',async ({context,payload})=>{
  const {recentContext}=await import('./graph.js');
- return recentContext(context.accountId,(q,v)=>api.asUser().requestTeamworkGraph(q,v));
+ return recentContext(context.accountId,(q,v)=>api.asUser().requestTeamworkGraph(q,v),{after:payload?.after});
+});
+resolver.define('incidentGraphContext',async ({context})=>{
+ const key=context.extension?.issue?.key;
+ const evidence=await collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=summary,status,issuelinks`));
+ const {collectIncidentGraphContext}=await import('./graph.js');
+ return collectIncidentGraphContext({
+  cloudId:context.cloudId,
+  incident:{key:evidence.id,issueId:evidence.issueId},
+  actions:evidence.links.filter(l=>l.issueId).map(l=>({key:l.key,issueId:l.issueId}))
+ },(q,v)=>api.asUser().requestTeamworkGraph(q,v));
 });
 resolver.define('incidentTimeline',async ({context})=>{
  const {collectTimeline}=await import('./timeline.js');
@@ -26,6 +36,7 @@ resolver.define('assessRemediation',async ({context})=>{
  const contract=await contracts.get(context);
  if(!contract)return null;
  const {assessContract}=await import('./proof-evidence.js');
+ const {incidentDevelopmentArtifacts}=await import('./graph.js');
  return assessContract(contract,{
   readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=status,updated,issuelinks`)),
   readPage:async id=>{
@@ -33,7 +44,8 @@ resolver.define('assessRemediation',async ({context})=>{
    if(!response.ok)throw new Error('Page unavailable');
    const page=await response.json();
    return {id:page.id,title:typeof page.title==='string'?page.title.slice(0,300):'',updated:page.version?.createdAt};
-  }
+  },
+  readGraphArtifacts:context.cloudId?({issueKey,issueId})=>incidentDevelopmentArtifacts({cloudId:context.cloudId,issueKey,issueId},(q,v)=>api.asUser().requestTeamworkGraph(q,v)):undefined
  });
 });
 export const handler=resolver.getDefinitions();
