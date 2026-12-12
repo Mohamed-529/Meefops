@@ -1,7 +1,7 @@
 import {issueKey} from './policy.js';
 import {verifyRemediation} from './remediation.js';
 
-export async function assessContract(contract,{readIssue,readPage,readGraphArtifacts},now=Date.now()){
+export async function assessContract(contract,{readIssue,readPage,readGraphArtifacts,readAuthenticatedProof},now=Date.now()){
  const incident=await readIssue(issueKey(contract.incident));
  const linked=new Set(incident.links.map(l=>l.key));
  const actions=[];
@@ -35,5 +35,10 @@ export async function assessContract(contract,{readIssue,readPage,readGraphArtif
  }
  // Work status, documentation, and Teamwork Graph development artifacts are contextual provenance,
  // never independent authenticated CI/CD proof of test or deployment outcomes.
- return {...verifyRemediation({...contract,actions},[],now),sources};
+ const records=typeof readAuthenticatedProof==='function'?await readAuthenticatedProof(contract):[];
+ if(!Array.isArray(records)||records.length>500)throw new Error('Invalid authenticated proof collection');
+ const verdict=verifyRemediation({...contract,actions},records,now);
+ const used=new Set(verdict.actions.flatMap(a=>a.checks.flatMap(c=>c.sources)));
+ for(const record of records)if(used.has(record.sourceId))sources.push({...record,classification:'AUTHENTICATED_ATTESTATION'});
+ return {...verdict,sources};
 }
