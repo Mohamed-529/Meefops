@@ -12,4 +12,8 @@ resolver.define('recentGraphContext',async ({context})=>{
  const {recentContext}=await import('./graph.js');
  return recentContext(context.accountId,(q,v)=>api.asUser().requestTeamworkGraph(q,v));
 });
+resolver.define('incidentTimeline',async ({context})=>{
+ const {collectTimeline}=await import('./timeline.js');
+ return collectTimeline(context.extension?.issue?.key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}/changelog?maxResults=50`));
+});
 export const handler=resolver.getDefinitions();
