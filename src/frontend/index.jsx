@@ -1,6 +1,7 @@
 import React, {useEffect, useState, useRef} from 'react';
 import ForgeReconciler, {Text, Stack, Heading, Button, SectionMessage, Lozenge, Inline, Box, xcss, Spinner, Link} from '@forge/react';
 import {invoke} from '@forge/bridge';
+import {Proof} from './proof.jsx';
 
 const surface = xcss({padding:'space.200',borderColor:'color.border',borderWidth:'border.width',borderStyle:'solid',borderRadius:'border.radius'});
 const muted = xcss({padding:'space.200',backgroundColor:'color.background.neutral',borderRadius:'border.radius'});
@@ -15,7 +16,7 @@ function App(){
  const [graph,setGraph]=useState({});
  const [timeline,setTimeline]=useState({});
  const timelineRequest=useRef(0);
- const [view,setView]=useState('review');
+ const [view,setView]=useState('proof');
  const request=useRef(0);
  const graphRequest=useRef(0);
  async function load(){
@@ -45,7 +46,7 @@ function App(){
  const d=state.data;
  return <Stack space="space.300">
   <Inline alignBlock="center" spread="space-between" space="space.100">
-   <Heading as="h2">Incident review</Heading>
+   <Heading as="h2">Meefops</Heading>
    <Button appearance="subtle" onClick={load} isDisabled={state.loading}>Refresh</Button>
   </Inline>
   {state.loading?<Inline alignBlock="center" space="space.100"><Spinner/><Text>Retrieving Jira issue…</Text></Inline>:state.error?<SectionMessage appearance="error" title="Could not retrieve this issue"><Stack space="space.100"><Text>Check your Jira permissions or try again.</Text><Button onClick={load}>Retry</Button></Stack></SectionMessage>:d?<Stack space="space.300">
@@ -56,7 +57,8 @@ function App(){
     <Text>Issue updated: {display(d.evidence.updated)}</Text>
    </Stack>
    <Inline space="space.100">
-    <Button appearance={view==='review'?'primary':'subtle'} onClick={()=>setView('review')}>Review</Button>
+    <Button appearance={view==='proof'?'primary':'subtle'} onClick={()=>setView('proof')}>Proof of Fix</Button>
+    <Button appearance={view==='proof'?<Proof key={d.evidence.id} evidence={d.evidence}/>:view==='review'?'primary':'subtle'} onClick={()=>setView('review')}>Review</Button>
     <Button appearance={view==='evidence'?'primary':'subtle'} onClick={()=>setView('evidence')}>Evidence</Button>
     <Button appearance={view==='context'?'primary':'subtle'} onClick={()=>setView('context')}>Recent work</Button>
    </Inline>
