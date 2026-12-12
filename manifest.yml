@@ -55,6 +55,7 @@ permissions:
   scopes:
     - storage:app
     - read:jira-work
+    - read:page:confluence
     - read:graph:user:atlassian
     - read:graph:issue:jira
     - read:graph:page:confluence
