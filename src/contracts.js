@@ -26,7 +26,9 @@ export function contractService({store,readIssue,now=Date.now}) {
     seen.add(key);
     if(typeof action.fixAt!=='string'||!Number.isFinite(Date.parse(action.fixAt))||Date.parse(action.fixAt)>now())throw new Error('Invalid fix timestamp');
     if(!Array.isArray(action.requires)||!action.requires.length||action.requires.length>4||Array.from(action.requires).some(k=>!kinds.has(k)))throw new Error('Invalid proof requirements');
-    actions.push({key,fixAt:new Date(action.fixAt).toISOString(),requires:[...new Set(action.requires)]});
+    const pages=action.pages??[];
+    if(!Array.isArray(pages)||pages.length>5||Array.from(pages).some(p=>typeof p!=='string'||!/^\d{1,30}$/.test(p)))throw new Error('Invalid documentation references');
+    actions.push({key,pages:[...new Set(pages)],fixAt:new Date(action.fixAt).toISOString(),requires:[...new Set(action.requires)]});
    }
    for(const action of actions){const issue=await readIssue(action.key);if(issue.id!==action.key)throw new Error('Action access required');}
    const contract={incident:a.incident,owner:a.account,actions,updatedAt:new Date(now()).toISOString(),version:1};
