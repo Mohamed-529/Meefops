@@ -6,6 +6,7 @@ modules:
         function: resolver
       render: native
       title: Meefops
+      icon: https://developer.atlassian.com/platform/forge/images/icons/issue-panel-icon.svg
   rovo:mcp:
     - key: meefops-mcp
       name: Meefops Incident Tools
