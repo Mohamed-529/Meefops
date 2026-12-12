@@ -1,0 +1,10 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {assessContract} from '../src/proof-evidence.js';
+const contract={incident:'OPS-1',actions:[{key:'OPS-2',fixAt:'2026-12-10',requires:['test'],pages:['123']}]};
+const now=Date.parse('2026-12-12');
+const readIssue=async id=>({id,links:[{key:'OPS-2'}],status:'Done',statusCategory:'done'});
+test('closed Jira action and Confluence document do not prove test outcome',async()=>{const r=await assessContract(contract,{readIssue,readPage:async id=>({id,title:'Tests passed'})},now);assert.equal(r.state,'UNVERIFIED');assert.equal(r.actions[0].closureMismatch,true);assert.equal(r.sources[1].classification,'DOCUMENTATION_ONLY');});
+test('inaccessible page is not proof',async()=>{const r=await assessContract(contract,{readIssue,readPage:async()=>{throw Error('403');}},now);assert.equal(r.sources[1].classification,'UNAVAILABLE');});
+test('removed link blocks assessment',async()=>assert.rejects(()=>assessContract(contract,{readIssue:async id=>({id,links:[]})},now)));
+test('incorrect issue identity blocks assessment',async()=>assert.rejects(()=>assessContract(contract,{readIssue:async()=>({id:'OPS-1',links:[{key:'OPS-2'}]})},now)));
