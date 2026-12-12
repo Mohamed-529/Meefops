@@ -1,7 +1,8 @@
 import {readAuthenticatedProof} from './forge-proof.js';
 import {credentialService} from './credentials.js';
 import api, {route} from '@forge/api';
-import {kvs} from '@forge/kvs';
+import {eraseContractEvidence} from './privacy.js';
+import {kvs,WhereConditions} from '@forge/kvs';
 import {contractService} from './contracts.js';
 import ResolverModule from '@forge/resolver';
 import {collectIssue} from './evidence.js';
@@ -31,9 +32,17 @@ resolver.define('incidentTimeline',async ({context})=>{
  const {collectTimeline}=await import('./timeline.js');
  return collectTimeline(context.extension?.issue?.key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}/changelog?maxResults=50`));
 });
-const contracts=contractService({store:kvs,readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=issuelinks`))});
+const contracts=contractService({store:kvs,eraseEvidence:contract=>eraseContractEvidence(contract,{
+ deleteSecret:key=>kvs.deleteSecret(key),
+ listKeys:async(prefix,limit)=>(await kvs.query().where('key',WhereConditions.beginsWith(prefix)).limit(limit).getMany()).results.map(r=>r.key),
+ deleteKey:key=>kvs.delete(key)
+}),readIssue:key=>collectIssue(key,k=>api.asUser().requestJira(route`/rest/api/3/issue/${k}?fields=issuelinks`))});
 const credentials=credentialService({getContract:ctx=>contracts.get(ctx),getSecret:k=>kvs.getSecret(k),setSecret:(k,v)=>kvs.setSecret(k,v)});
 resolver.define('getRemediationContract',({context})=>contracts.get(context));
+resolver.define('deleteRemediationContract',({context,payload})=>{
+ if(payload?.confirm!==true)throw Error('Confirmation required');
+ return contracts.remove(context);
+});
 resolver.define('saveRemediationContract',({context,payload})=>contracts.save(context,payload));
 resolver.define('getProofCredentialStatus',({context})=>credentials.status(context));
 resolver.define('provisionProofCredential',({context,payload})=>credentials.provision(context,payload));
