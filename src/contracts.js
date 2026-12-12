@@ -1,0 +1,37 @@
+import {issueKey} from './policy.js';
+const kinds=new Set(['test','deployment','monitoring','review']);
+export function contractService({store,readIssue,now=Date.now}) {
+ async function authorize(context){
+  const account=context.accountId;
+  if(typeof account!=='string'||!account||account.length>256)throw new Error('Authentication required');
+  const incident=issueKey(context.extension?.issue?.key);
+  const issue=await readIssue(incident);
+  if(issue.id!==incident)throw new Error('Issue access required');
+  return {account,incident,issue,key:'contract:v1:'+encodeURIComponent(account)+':'+incident};
+ }
+ return {
+  async get(context){
+   const a=await authorize(context);
+   return (await store.get(a.key))??null;
+  },
+  async save(context,input){
+   const a=await authorize(context);
+   if(!Array.isArray(input?.actions)||!input.actions.length||input.actions.length>20)throw new Error('Select 1 to 20 corrective actions');
+   const linked=new Set(a.issue.links.map(l=>l.key));
+   const seen=new Set();
+   const actions=[];
+   for(const action of input.actions){
+    const key=issueKey(action?.key);
+    if(key===a.incident||!linked.has(key)||seen.has(key))throw new Error('Action must be uniquely linked to incident');
+    seen.add(key);
+    if(typeof action.fixAt!=='string'||!Number.isFinite(Date.parse(action.fixAt))||Date.parse(action.fixAt)>now())throw new Error('Invalid fix timestamp');
+    if(!Array.isArray(action.requires)||!action.requires.length||action.requires.length>4||Array.from(action.requires).some(k=>!kinds.has(k)))throw new Error('Invalid proof requirements');
+    actions.push({key,fixAt:new Date(action.fixAt).toISOString(),requires:[...new Set(action.requires)]});
+   }
+   for(const action of actions){const issue=await readIssue(action.key);if(issue.id!==action.key)throw new Error('Action access required');}
+   const contract={incident:a.incident,owner:a.account,actions,updatedAt:new Date(now()).toISOString(),version:1};
+   await store.set(a.key,contract);
+   return contract;
+  }
+ };
+}
